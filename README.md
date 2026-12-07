@@ -12,7 +12,7 @@ Products, prices and orders are sample data.
 All three files are the same page; it reads the market from the URL path.
 
 ## Tracking
-- Amplitude Browser SDK 2.11.1, US data centre, one project for both markets
+- Amplitude Browser SDK 2.50.1, Session Replay plugin 1.38.2, US data centre, one project for both markets
 - `[Amplitude] Page Viewed` sent per page with `[Amplitude] Page Path` = `/`, `/nl/en/` or `/se/en/`
 - `page_path` added to every event
 - Custom events: `Market Selected`, `Product Added to Cart`, `Order Completed`

@@ -114,12 +114,14 @@ aside h2{font-size:18px;margin:0 0 4px}
         <div>Autocapture, Session Replay, custom and revenue events</div>
       </div>
       <div class="status" id="status"><i></i><span>Loading SDK…</span></div>
+      <div class="status" id="srstatus"><i></i><span>Session Replay: loading…</span></div>
       <ul id="log"><li class="empty">Events appear here as they are sent.</li></ul>
     </div>
   </aside>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@amplitude/analytics-browser@2.11.1/lib/scripts/amplitude-min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@amplitude/analytics-browser@2.50.1/lib/scripts/amplitude-min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@amplitude/plugin-session-replay-browser@1.38.2/lib/scripts/plugin-session-replay-browser-min.js"></script>
 <script>
 {
 const API_KEY = '7fb4ad951eb09ecba4c1b0e3ff04530b';
@@ -191,6 +193,7 @@ function markResult(codeEl, res){
 /* every event, autocaptured or custom, is listed as it leaves; custom ones get their delivery code */
 const logged = new WeakMap();
 
+let srAdded = false;
 function initAmplitude(){
   if(!amp){ setStatus('bad','Amplitude SDK could not load'); return false; }
   try{
@@ -205,29 +208,27 @@ function initAmplitude(){
         return e;
       }
     });
+    let sr = window.sessionReplay;
+    if(sr && sr.plugin){ amp.add(sr.plugin({sampleRate:1})); srAdded = true; }
     amp.init(API_KEY, {
       serverZone:'US',
       autocapture:{ pageViews:false, sessions:true, formInteractions:true, fileDownloads:true, elementInteractions:true, attribution:true },
       logLevel: amp.Types && amp.Types.LogLevel ? amp.Types.LogLevel.Warn : 2
     });
     setStatus('', 'SDK ready · waiting for first event');
-    loadReplay();
+    replayCheck();
     return true;
   }catch(err){ setStatus('bad','Amplitude init failed: ' + err.message); return false; }
 }
-function loadReplay(){
-  const urls = [
-    'https://cdn.jsdelivr.net/npm/@amplitude/plugin-session-replay-browser@1.6.8/lib/scripts/plugin-session-replay-browser-min.js',
-    'https://cdn.jsdelivr.net/npm/@amplitude/plugin-session-replay-browser@1.6.8/lib/scripts/index-min.js'
-  ];
-  const tryNext = i => {
-    if(i >= urls.length){ return; }
-    const s = document.createElement('script'); s.src = urls[i];
-    s.onload = () => { const sr = window.sessionReplay; if(sr && sr.plugin){ try{ amp.add(sr.plugin({sampleRate:1})); }catch(e){} } else tryNext(i+1); };
-    s.onerror = () => tryNext(i+1);
-    document.head.appendChild(s);
-  };
-  tryNext(0);
+function setSr(cls, text){ const el = document.getElementById('srstatus'); el.className = 'status ' + cls; el.lastElementChild.textContent = text; }
+function replayCheck(){
+  if(!srAdded) setSr('bad', 'Session Replay: plugin did not load');
+}
+/* the plugin attaches a replay ID to every event while it is recording */
+function noteReplay(ev){
+  if(!srAdded || !ev) return;
+  const id = ev.event_properties && ev.event_properties['[Amplitude] Session Replay ID'];
+  id ? setSr('ok', 'Session Replay: recording this session') : setSr('bad', 'Session Replay: not recording this session');
 }
 const ampReady = initAmplitude();
 
@@ -240,6 +241,7 @@ function send(fn){
     const ev = res && res.event;
     const c = (ev && logged.get(ev)) || addLog(ev || {event_type:'(event)'});
     markResult(c, res);
+    noteReplay(ev);
   });
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
