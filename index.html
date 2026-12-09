@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>Data View Test</title>
+<title>Multi-Project Test</title>
+<meta name="claude:search" content="Test website with a market chooser and two market stores, Sweden and Saudi Arabia, each sending analytics to its own Amplitude project. Visitors pick a market, add sample furniture to a cart and place a test order while a side console lists every event sent. A multi-project tracking demo, like a franchise setup sharing one site.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE work demo: a neutral test bench for market-level data views
+/* VOICE work demo: one website whose markets report to separate projects
    IDEA a plain sample shop with a tracking console bolted beside it
    PICTURE two market doors (NL / SE) drawn as flag fields; then a product grid
    COLOUR graphite header, white floor, one working blue, ink near-black
@@ -92,15 +93,25 @@ aside h2{font-size:18px;margin:0 0 4px}
 #log pre{margin:6px 0 0;font:12px/1.45 ui-monospace,Menlo,monospace;color:var(--mute);white-space:pre-wrap;overflow-wrap:anywhere}
 .empty{font-size:14px;color:var(--mute)}
 @media(prefers-reduced-motion:reduce){.door{transition:none}}
+
+.flag.sa{background:#006c35}
+.flag.sa::after{content:"";position:absolute;left:28%;right:28%;top:64%;height:5px;border-radius:3px;background:#fff}
+.flag.sa::before{content:"";position:absolute;left:28%;top:62%;width:9px;height:9px;border-radius:2px;background:#fff}
+.proj{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:5px 12px;font-size:14px;font-weight:700;margin:4px 0 12px;background:color-mix(in srgb,var(--pc) 16%,transparent);color:var(--ink);border:1px solid color-mix(in srgb,var(--pc) 45%,transparent)}
+.proj i{width:10px;height:10px;border-radius:50%;background:var(--pc)}
+.pa{--pc:#2f5bd3}.pb{--pc:#0f8a5f}
+.hero .proj{color:#fff;margin:10px 0 0}
+.door .proj{margin:10px 0 0;font-size:13px}
+.door .go{display:block;width:max-content;margin-top:10px}
 </style>
 <style>body{margin:0}</style>
 </head>
 <body>
 
 
-<div class="test gut"><b>Test environment.</b> Data view test for a site with several markets in one Amplitude project. Products, prices and orders are sample data.</div>
+<div class="test gut"><b>Test environment.</b> One website, two franchisees: each market sends its data to its own Amplitude project. Products, prices and orders are sample data.</div>
 <header class="gut">
-  <div class="brand"><i></i>Data view test</div>
+  <div class="brand"><i></i>Multi-project test</div>
   <nav id="nav"></nav>
 </header>
 
@@ -109,8 +120,9 @@ aside h2{font-size:18px;margin:0 0 4px}
   <aside>
     <div class="stick">
       <h2>Amplitude event stream</h2>
+      <div id="projbadge"></div>
       <div class="cfg">
-        <div>Project key <code>7fb4…530b</code> · US data centre</div>
+        <div id="projkey"></div>
         <div>Autocapture, Session Replay, custom and revenue events</div>
       </div>
       <div class="status" id="status"><i></i><span>Loading SDK…</span></div>
@@ -124,24 +136,27 @@ aside h2{font-size:18px;margin:0 0 4px}
 <script src="https://cdn.jsdelivr.net/npm/@amplitude/plugin-session-replay-browser@1.38.2/lib/scripts/plugin-session-replay-browser-min.js"></script>
 <script>
 {
-const API_KEY = '7fb4ad951eb09ecba4c1b0e3ff04530b';
-const SEK_PER_EUR = 11.2; // fixed demo conversion rate for revenue
-const MARKETS = {
-  'nl-en': {path:'/nl/en/', name:'Netherlands', lang:'English', cur:'EUR', flag:'nl', title:'Data view test · Netherlands (English)'},
-  'se-en': {path:'/se/en/', name:'Sweden', lang:'English', cur:'SEK', flag:'se', title:'Data view test · Sweden (English)'}
+/* Each franchisee owns one Amplitude project. A page loads only the project of its market. */
+const PROJECTS = {
+  A: {label:'Franchisee A project', key:'fd9a497561d5786d1d32e0d48260e61d', cls:'pa'},
+  B: {label:'Franchisee B project', key:'4656b829e151ac0cf5537e10f36c6241', cls:'pb'}
 };
+const CHOOSER_PROJECT = 'A'; // the shared market chooser counts in Franchisee A's project
+const MARKETS = {
+  'se-en': {path:'/se/en/', name:'Sweden', lang:'English', cur:'SEK', flag:'se', project:'A', title:'Multi-project test · Sweden (English)'},
+  'sa-en': {path:'/sa/en/', name:'Saudi Arabia', lang:'English', cur:'SAR', flag:'sa', project:'B', title:'Multi-project test · Saudi Arabia (English)'}
+};
+const RATE = {SEK:11.2, SAR:4.05}; // used only to derive sample local prices from one base price list
 const PRODUCTS = [
-  {id:'SOFA-3L', name:'Sofa, 3-seat', d:'Fabric, light grey', eur:549, icon:'sofa'},
-  {id:'BOOK-80', name:'Bookcase', d:'5 shelves, oak finish', eur:129, icon:'book'},
-  {id:'LAMP-DK', name:'Desk lamp', d:'Adjustable arm, LED', eur:24.99, icon:'lamp'},
-  {id:'CHAIR-RT', name:'Armchair', d:'Woven, natural', eur:179, icon:'chair'},
-  {id:'BED-160', name:'Double bed frame', d:'160×200 cm', eur:299, icon:'bed'},
-  {id:'POT-15', name:'Plant pot, 15 cm', d:'Ceramic, set of 2', eur:9.99, icon:'pot'}
+  {id:'SOFA-3L', name:'Sofa, 3-seat', d:'Fabric, light grey', base:549, icon:'sofa'},
+  {id:'BOOK-80', name:'Bookcase', d:'5 shelves, oak finish', base:129, icon:'book'},
+  {id:'LAMP-DK', name:'Desk lamp', d:'Adjustable arm, LED', base:24.99, icon:'lamp'},
+  {id:'CHAIR-RT', name:'Armchair', d:'Woven, natural', base:179, icon:'chair'},
+  {id:'BED-160', name:'Double bed frame', d:'160×200 cm', base:299, icon:'bed'},
+  {id:'POT-15', name:'Plant pot, 15 cm', d:'Ceramic, set of 2', base:9.99, icon:'pot'}
 ];
-const sek = e => Math.round(e*SEK_PER_EUR/10)*10 - 1;
-const localPrice = (p,m) => m.cur==='EUR' ? p.eur : sek(p.eur);
-const eurValue = (p,m) => m.cur==='EUR' ? p.eur : Math.round(sek(p.eur)/SEK_PER_EUR*100)/100;
-const fmt = (v,cur) => cur==='EUR' ? '€' + v.toLocaleString('en-GB',{minimumFractionDigits: v%1?2:0, maximumFractionDigits:2}) : v.toLocaleString('sv-SE') + ' kr';
+const localPrice = (p,m) => m.cur==='SEK' ? Math.round(p.base*RATE.SEK/10)*10 - 1 : Math.round(p.base*RATE.SAR/5)*5 - 1;
+const fmt = (v,cur) => cur==='SEK' ? v.toLocaleString('sv-SE') + ' kr' : 'SAR ' + v.toLocaleString('en-GB');
 const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 const ICONS = {
@@ -153,28 +168,34 @@ const ICONS = {
   pot:'<path d="M70 62 L130 62 L122 108 L78 108 Z" fill="#2e6f4e"/><rect x="66" y="56" width="68" height="10" rx="3" fill="#3f8a63"/><path d="M100 56 C96 30 78 22 70 20 M100 56 C104 28 122 18 134 18 M100 56 C100 36 100 20 100 12" stroke="#4a9b5e" stroke-width="6" fill="none" stroke-linecap="round"/>'
 };
 
-let route = '', bag = [], lastOrder = null;
-/* On GitHub Pages each market is a real folder (/nl/en/, /se/en/); elsewhere (artifact, local file) markets use #nl-en / #se-en */
+/* On GitHub Pages each market is a real folder (/se/en/, /sa/en/); elsewhere markets use #se-en / #sa-en */
 const USE_PATHS = /\.github\.io$/i.test(location.hostname);
-const PATH_RE = /(nl|se)\/en\/?(index\.html)?$/;
+const PATH_RE = /(se|sa)\/en\/?(index\.html)?$/;
 const BASE = location.pathname.replace(PATH_RE, '').replace(/index\.html$/, '');
 const routeFromUrl = () => {
   if(USE_PATHS){ const m = location.pathname.match(PATH_RE); return m ? m[1] + '-en' : ''; }
-  return location.hash.slice(1);
+  const h = location.hash.slice(1); return MARKETS[h] ? h : '';
 };
+const route = routeFromUrl();
+const PROJECT_ID = route ? MARKETS[route].project : CHOOSER_PROJECT;
+const PROJECT = PROJECTS[PROJECT_ID];
+let bag = [], lastOrder = null;
 const view = document.getElementById('view'), nav = document.getElementById('nav');
 const logEl = document.getElementById('log'), statusEl = document.getElementById('status');
 let delivered = 0, failed = 0;
 const pagePath = () => route ? MARKETS[route].path : '/';
+const badge = (id, extra) => `<span class="proj ${PROJECTS[id].cls}"${extra||''}><i></i>${esc(PROJECTS[id].label)}</span>`;
+document.getElementById('projbadge').innerHTML = badge(PROJECT_ID);
+document.getElementById('projkey').innerHTML = 'Project key <code>' + PROJECT.key.slice(0,4) + '…' + PROJECT.key.slice(-4) + '</code> · US data centre';
 
-/* ---------- Amplitude setup ---------- */
+/* ---------- Amplitude setup: one project per page load ---------- */
 const amp = window.amplitude;
 function setStatus(cls, text){ statusEl.className = 'status ' + cls; statusEl.lastElementChild.textContent = text; }
 function addLog(e){
   const first = logEl.querySelector('.empty'); if(first) first.remove();
   const li = document.createElement('li');
   const props = Object.assign({}, e.event_properties || {});
-  if(e.revenue !== undefined || e.price !== undefined){ props.price = e.price; props.quantity = e.quantity; props.revenue = e.revenue; props.productId = e.productId; }
+  if(e.revenue !== undefined || e.price !== undefined){ props.price = e.price; props.quantity = e.quantity; props.revenue = e.revenue; props.productId = e.productId; if(e.currency) props.currency = e.currency; }
   li.innerHTML = '<div class="ev"><span></span><span class="code wait">sending…</span></div><pre></pre>';
   li.querySelector('.ev span').textContent = e.event_type;
   li.querySelector('pre').textContent = Object.keys(props).length ? JSON.stringify(props, null, 1).replace(/^\{\n|\n\}$/g,'') : '(no event properties)';
@@ -187,12 +208,10 @@ function markResult(codeEl, res){
   codeEl.className = 'code ' + (ok ? 'ok' : 'bad');
   codeEl.textContent = ok ? 'delivered ' + res.code : 'not delivered' + (res && res.code ? ' ' + res.code : '');
   ok ? delivered++ : failed++;
-  if(delivered) setStatus('ok', 'Sending to Amplitude · ' + delivered + ' delivered' + (failed ? ', ' + failed + ' failed' : ''));
+  if(delivered) setStatus('ok', 'Sending to ' + PROJECT.label + ' · ' + delivered + ' delivered' + (failed ? ', ' + failed + ' failed' : ''));
   else setStatus('bad', 'Events are not reaching Amplitude from this page (' + failed + ' failed). Host the same file on GitHub Pages to send live data.');
 }
-/* every event, autocaptured or custom, is listed as it leaves; custom ones get their delivery code */
 const logged = new WeakMap();
-
 let srAdded = false;
 function initAmplitude(){
   if(!amp){ setStatus('bad','Amplitude SDK could not load'); return false; }
@@ -208,31 +227,26 @@ function initAmplitude(){
         return e;
       }
     });
-    let sr = window.sessionReplay;
+    const sr = window.sessionReplay;
     if(sr && sr.plugin){ amp.add(sr.plugin({sampleRate:1})); srAdded = true; }
-    amp.init(API_KEY, {
+    amp.init(PROJECT.key, {
       serverZone:'US',
       autocapture:{ pageViews:false, sessions:true, formInteractions:true, fileDownloads:true, elementInteractions:true, attribution:true },
       logLevel: amp.Types && amp.Types.LogLevel ? amp.Types.LogLevel.Warn : 2
     });
-    setStatus('', 'SDK ready · waiting for first event');
-    replayCheck();
+    setStatus('', 'SDK ready · ' + PROJECT.label);
+    if(!srAdded) setSr('bad', 'Session Replay: plugin did not load');
     return true;
   }catch(err){ setStatus('bad','Amplitude init failed: ' + err.message); return false; }
 }
 function setSr(cls, text){ const el = document.getElementById('srstatus'); el.className = 'status ' + cls; el.lastElementChild.textContent = text; }
-function replayCheck(){
-  if(!srAdded) setSr('bad', 'Session Replay: plugin did not load');
-}
-/* the plugin attaches a replay ID to every event while it is recording */
 function noteReplay(ev){
   if(!srAdded || !ev) return;
   const id = ev.event_properties && ev.event_properties['[Amplitude] Session Replay ID'];
-  id ? setSr('ok', 'Session Replay: recording this session') : setSr('bad', 'Session Replay: not recording this session');
+  id ? setSr('ok', 'Session Replay: recording in ' + PROJECT.label) : setSr('bad', 'Session Replay: not recording this session');
 }
 const ampReady = initAmplitude();
 
-/* wrap track/revenue so the console shows each event and its delivery code */
 function send(fn){
   if(!ampReady) return Promise.resolve();
   const r = fn();
@@ -247,7 +261,7 @@ function send(fn){
 const wait = ms => new Promise(r => setTimeout(r, ms));
 function trackPageView(){
   const m = route ? MARKETS[route] : null;
-  const title = m ? m.title : 'Data view test · Choose your market';
+  const title = m ? m.title : 'Multi-project test · Choose your market';
   document.title = title;
   send(() => amp.track('[Amplitude] Page Viewed', {
     '[Amplitude] Page Path': pagePath(),
@@ -265,25 +279,25 @@ function renderNav(){
 function renderHome(){
   view.innerHTML = `
     <h1>Choose your market</h1>
-    <p class="lede">Each market lives under its own path. Picking one sends a page view whose page path tells you which market the visitor is in, all into a single Amplitude project.</p>
+    <p class="lede">One website, two franchisees. Each market loads only its franchisee's Amplitude project, so neither project sees the other's visitors, orders or replays.</p>
     <div class="doors">
       ${Object.entries(MARKETS).map(([k,m]) => `
         <button class="door" data-market="${k}" aria-label="Open the ${esc(m.name)} market">
           <div class="flag ${m.flag}"><span>${esc(m.path)}</span></div>
-          <div class="txt"><strong>${esc(m.name)}</strong><small>${esc(m.lang)} · prices in ${m.cur}</small><br><span class="go">Open market</span></div>
+          <div class="txt"><strong>${esc(m.name)}</strong><small>${esc(m.lang)} · prices in ${m.cur}</small>${badge(m.project)}<span class="go">Open market</span></div>
         </button>`).join('')}
     </div>
     <div class="how">
-      <div><b>One project</b>Both markets send to the same API key, so cross-market reporting needs no merge.</div>
-      <div><b>Market = page path</b><code>/nl/en/</code> and <code>/se/en/</code> on page views, and <code>page_path</code> on every custom event.</div>
-      <div><b>Revenue in EUR</b>Swedish orders are shown in SEK and converted at ${SEK_PER_EUR} SEK/EUR before sending.</div>
+      <div><b>Two projects</b>Sweden sends to Franchisee A's project, Saudi Arabia to Franchisee B's. Each page initialises one API key only.</div>
+      <div><b>Shared chooser page</b>This page and the Market Selected click count in Franchisee A's project, whichever market is picked.</div>
+      <div><b>Local revenue, separate users</b>Revenue goes in SEK or SAR. Each project keeps its own device ID, so a visitor of both markets is two users.</div>
     </div>`;
 }
 function renderMarket(){
   const m = MARKETS[route];
   view.innerHTML = `
     <div class="hero">
-      <div><h1>${esc(m.name)} market</h1><p>${esc(m.lang)} edition · prices in ${m.cur}</p></div>
+      <div><h1>${esc(m.name)} market</h1><p>${esc(m.lang)} edition · prices in ${m.cur}</p>${badge(m.project)}</div>
       <span class="path">${esc(m.path)}</span>
     </div>
     <div class="grid">
@@ -292,7 +306,7 @@ function renderMarket(){
           <svg viewBox="0 0 200 120" aria-hidden="true">${ICONS[p.icon]}</svg>
           <h3>${esc(p.name)}</h3>
           <p class="d">${esc(p.d)}</p>
-          <div class="price">${fmt(localPrice(p,m), m.cur)}${m.cur!=='EUR' ? `<small>≈ €${eurValue(p,m).toFixed(2)}</small>` : ''}</div>
+          <div class="price">${fmt(localPrice(p,m), m.cur)}</div>
           <button class="add" data-add="${p.id}">Add to cart</button>
         </div>`).join('')}
     </div>
@@ -303,31 +317,24 @@ function renderBag(){
   const el = document.getElementById('bag'); if(!el) return;
   const m = MARKETS[route];
   const lines = bag.map(id => PRODUCTS.find(p => p.id === id));
-  const totLocal = lines.reduce((s,p) => s + localPrice(p,m), 0);
-  const totEur = lines.reduce((s,p) => s + eurValue(p,m), 0);
+  const tot = lines.reduce((s,p) => s + localPrice(p,m), 0);
   el.innerHTML = `
     <h2>Cart</h2>
     ${lines.length ? `<ul>${lines.map(p => `<li><span>${esc(p.name)}</span><span>${fmt(localPrice(p,m), m.cur)}</span></li>`).join('')}</ul>
-      <div class="tot"><span>Total</span><span>${fmt(Math.round(totLocal*100)/100, m.cur)}${m.cur!=='EUR' ? ` <span class="note">(€${totEur.toFixed(2)} sent as revenue)</span>` : ''}</span></div>` : '<p class="note">Empty. Add a product to start a test order.</p>'}
-    ${lastOrder ? `<div class="done">Test order ${esc(lastOrder.id)} placed: €${lastOrder.eur.toFixed(2)} sent as revenue.</div>` : ''}
+      <div class="tot"><span>Total</span><span>${fmt(tot, m.cur)}</span></div>` : '<p class="note">Empty. Add a product to start a test order.</p>'}
+    ${lastOrder ? `<div class="done">Test order ${esc(lastOrder.id)} placed: ${fmt(lastOrder.total, m.cur)} sent as revenue to ${esc(PROJECT.label)}.</div>` : ''}
     <div class="row">
       <button class="buy" id="buy" ${lines.length ? '' : 'disabled'}>Place test order</button>
       ${lines.length ? '<button class="ghost" id="clear">Empty cart</button>' : ''}
     </div>
-    <p class="note">No payment is taken. The order fires one revenue event per item plus an Order Completed event.</p>`;
+    <p class="note">No payment is taken. The order fires one revenue event per item, in ${m.cur}, plus an Order Completed event.</p>`;
 }
-function render(r){
-  route = MARKETS[r] ? r : '';
-  bag = []; lastOrder = null;
-  if(!USE_PATHS){ try{ history.replaceState(null, '', route ? '#' + route : location.pathname + location.search); }catch(e){} }
-  renderNav(); route ? renderMarket() : renderHome();
-  window.scrollTo(0,0);
-  trackPageView();
-}
+/* switching market reloads the page, so the SDK starts fresh with that market's project */
 function go(r){
   r = MARKETS[r] ? r : '';
-  if(USE_PATHS){ if(r !== route) location.assign(BASE + (r ? MARKETS[r].path.slice(1) : '')); }
-  else render(r);
+  if(r === route) return;
+  if(USE_PATHS){ location.assign(BASE + (r ? MARKETS[r].path.slice(1) : '')); }
+  else { try{ history.replaceState(null, '', r ? '#' + r : location.pathname + location.search); }catch(e){} location.reload(); }
 }
 
 /* ---------- Interactions ---------- */
@@ -335,15 +342,14 @@ document.addEventListener('click', ev => {
   const t = ev.target.closest('button'); if(!t) return;
   if(t.dataset.market !== undefined){
     const m = MARKETS[t.dataset.market];
-    const sent = send(() => amp.track('Market Selected', {destination_path: m.path}));
-    if(USE_PATHS){ t.disabled = true; Promise.race([sent, wait(1500)]).then(() => go(t.dataset.market)); }
-    else go(t.dataset.market);
+    const sent = send(() => amp.track('Market Selected', {destination_path: m.path, destination_project: PROJECTS[m.project].label}));
+    t.disabled = true; Promise.race([sent, wait(1500)]).then(() => go(t.dataset.market));
   } else if(t.dataset.route !== undefined){
     go(t.dataset.route);
   } else if(t.dataset.add){
     const p = PRODUCTS.find(x => x.id === t.dataset.add), m = MARKETS[route];
     bag.push(p.id); lastOrder = null; renderBag();
-    send(() => amp.track('Product Added to Cart', {product_id:p.id, product_name:p.name, price_eur:eurValue(p,m)}));
+    send(() => amp.track('Product Added to Cart', {product_id:p.id, product_name:p.name, price:localPrice(p,m), currency:m.cur}));
   } else if(t.id === 'clear'){
     bag = []; renderBag();
   } else if(t.id === 'buy' && bag.length){
@@ -352,23 +358,23 @@ document.addEventListener('click', ev => {
     const orderId = 'TEST-' + Date.now().toString(36).toUpperCase();
     const grouped = {};
     lines.forEach(p => { grouped[p.id] = grouped[p.id] || {p, q:0}; grouped[p.id].q++; });
-    let totEur = 0;
+    let total = 0;
     Object.values(grouped).forEach(({p,q}) => {
-      const price = eurValue(p,m); totEur += price*q;
+      const price = localPrice(p,m); total += price*q;
       if(!ampReady) return;
       const rev = new amp.Revenue().setProductId(p.id).setPrice(price).setQuantity(q).setRevenueType('purchase')
-        .setEventProperties({page_path: pagePath(), order_id: orderId, currency:'EUR'});
-      if(typeof rev.setCurrency === 'function') rev.setCurrency('EUR');
+        .setEventProperties({page_path: pagePath(), order_id: orderId, currency: m.cur});
+      if(typeof rev.setCurrency === 'function') rev.setCurrency(m.cur);
       send(() => amp.revenue(rev));
     });
-    totEur = Math.round(totEur*100)/100;
-    send(() => amp.track('Order Completed', {order_id: orderId, order_total_eur: totEur, item_count: lines.length, currency:'EUR'}));
-    lastOrder = {id: orderId, eur: totEur}; bag = []; renderBag();
+    send(() => amp.track('Order Completed', {order_id: orderId, order_total: total, item_count: lines.length, currency: m.cur}));
+    lastOrder = {id: orderId, total}; bag = []; renderBag();
   }
 });
-if(!USE_PATHS) window.addEventListener('hashchange', () => { const r = location.hash.slice(1); if(r !== route) render(r); });
+if(!USE_PATHS) window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if((MARKETS[h] ? h : '') !== route) location.reload(); });
 
-render(routeFromUrl());
+renderNav(); route ? renderMarket() : renderHome();
+trackPageView();
 }
 </script>
 
